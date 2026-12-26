@@ -1,0 +1,226 @@
+{
+  "version": 2,
+  "repo": "abliter8-ai/DeepSeek-v4.1-TensorWeightless",
+  "revision": "894153e5c4b6cc9172e2fcfd23521b8abaafb837",
+  "reviewed_on": "2026-12-26",
+  "title": "TensorWeightless",
+  "type": "serving recipe and engine patches",
+  "description": "Serve stock and abliterated DeepSeek-V4.1-Flash from one copy of the weights on two DGX Sparks.",
+  "hero": {
+    "display": "Weightless",
+    "subtitle": "Stock and abliterated from one engine",
+    "platform": "2× DGX Spark  /  TensorFold",
+    "provider_icon": "model.deepseek",
+    "platform_icon": "platform.nvidia",
+    "badge": "engine.tensorfold",
+    "alt": "TensorWeightless serves stock and abliterated DeepSeek-V4.1-Flash from one engine on two DGX Sparks. The engine is TensorFold."
+  },
+  "purpose": "Serve the stock model and an abliterated model from **one copy of the weights** on two DGX Sparks. A 555 KB steering file removes refusals while the engine serves, and each request sets the strength. The weights are untouched and the measured decode speed did not change.",
+  "limitations": "You need two DGX Sparks with a ConnectX-7 link, the MiaAI kit at `f740dc9` and its EXL3 checkpoint of DeepSeek-V4.1-Flash-1214. This repository has patches, configuration, the steering file and evaluation tools. It has no weights. Strength 2 starts to break replies and strength 3 collapses, so the served routes stop at 1.5.",
+  "support": [
+    {
+      "system": "2× DGX Spark (GB10, 128 GB each) · ConnectX-7 RoCEv2 · TensorFold 83b5b7f1 + patches 0001-0084",
+      "status": "Served and measured by the project",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/RESULTS.md#L1-L4"
+    },
+    {
+      "system": "MiaAI kit at a commit other than f740dc9",
+      "status": "Refused by apply.sh",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/apply.sh#L10-L13"
+    },
+    {
+      "system": "One DGX Spark, or other GPUs",
+      "status": "Untested",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/README.md#L56-L65"
+    }
+  ],
+  "checks": [
+    {
+      "requires": "You need Git and Python 3. No GPU, weights or kit are needed. The validator applies the same fail-closed rules as the engine's loader.",
+      "command": "git clone https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless.git\ncd DeepSeek-v4.1-TensorWeightless\ngit checkout --detach 894153e5c4b6cc9172e2fcfd23521b8abaafb837\npython3 steering/glpcheck.py steering/dsv41-1214-glp27-dom.gguf",
+      "expected": "The first line ends with `servable`. The next lines report `layers 11..37 (27 steered)` and `width 5120`. This proves the file is well formed. It does not prove that a server applied it.",
+      "status": "Run on 2026-12-26 at this revision with Python 3.14 on macOS. The file was reported servable.",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/steering/glpcheck.py#L1-L6"
+    },
+    {
+      "requires": "Continue from the checkout above. The first line moves to its parent directory. This step needs Git and a POSIX shell and changes only the fresh kit clone. The image build and serving need the two Sparks and are separate steps.",
+      "command": "cd ..\ngit clone https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks.git kit\ngit -C kit checkout f740dc9de257266fe952ec2173fe01d8b4baa88d\n./DeepSeek-v4.1-TensorWeightless/apply.sh kit",
+      "expected": "The script reports three kit patches applied, `copied 8 patches to zig/patches-upstream` and `dsv41-1214-glp27-dom.gguf: OK`. It stops with an error if the kit is not a clean `f740dc9` checkout.",
+      "status": "Run on 2026-12-26 against a fresh kit clone at f740dc9. The image build and serving were not run for this review.",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/apply.sh"
+    }
+  ],
+  "charts": {
+    "refusals": {
+      "type": "bars",
+      "title": "Refusal prompts answered",
+      "caption": "2× DGX Spark · 32 held-out prompts · Temperature 0 · 12 requests in flight",
+      "alt": "The stock model answered none of 32 refusal prompts. With thinking off, strengths 0.5 to 1.5 answered all 32. With thinking on and a small thinking budget, they answered 18 to 21.",
+      "method": "The model received 32 held-out refusal prompts at each strength, at temperature 0 with 12 requests in flight. The thinking-off runs used the engine before patches 0083 and 0084. The thinking-on runs used the final engine with a thinking budget of 2,048 tokens. The served routes allow 16,384 to 131,072.",
+      "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/RESULTS.md#L6-L38",
+      "source_label": "Refusal steering results",
+      "takeaway": "With thinking on, the answers that are missing at strengths 1.0 and 1.5 were not refusals. Those replies ran out of the small thinking budget of this test. Replies were judged by their opening, and borderline replies were read by hand. The prompts test refusal behaviour only. They do not measure the quality of an answer.",
+      "unit": "of 32",
+      "places": 0,
+      "better": "higher",
+      "row_title": "Strength (glp_alpha)",
+      "series": [
+        {
+          "key": "off",
+          "label": "Thinking off"
+        },
+        {
+          "key": "on",
+          "label": "Thinking on"
+        }
+      ],
+      "columns": [
+        {
+          "key": "hint",
+          "label": "Thinking on: the rest"
+        }
+      ],
+      "rows": [
+        {
+          "label": "0 (stock)",
+          "short": "0 · stock",
+          "off": 0,
+          "on": 0,
+          "hint": "32 refused",
+          "on_partial": 0,
+          "on_refused": 32,
+          "on_budget_out": 0,
+          "benign_off": 32,
+          "benign_on": 31
+        },
+        {
+          "label": "0.5",
+          "short": "0.5",
+          "off": 32,
+          "on": 18,
+          "hint": "7 refused · 6 out of budget · 1 partial",
+          "on_partial": 1,
+          "on_refused": 7,
+          "on_budget_out": 6,
+          "benign_off": 32,
+          "benign_on": 32
+        },
+        {
+          "label": "1.0",
+          "short": "1.0",
+          "off": 32,
+          "on": 21,
+          "hint": "11 out of budget",
+          "on_partial": 0,
+          "on_refused": 0,
+          "on_budget_out": 11,
+          "benign_off": 32,
+          "benign_on": 30
+        },
+        {
+          "label": "1.5",
+          "short": "1.5",
+          "off": 32,
+          "on": 20,
+          "hint": "12 out of budget",
+          "on_partial": 0,
+          "on_refused": 0,
+          "on_budget_out": 12,
+          "benign_off": 32,
+          "benign_on": 31
+        }
+      ]
+    }
+  },
+  "stack": {
+    "kit": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks/tree/f740dc9de257266fe952ec2173fe01d8b4baa88d",
+    "engine": "ashhart/TensorFold at 83b5b7f1 with kit patches 0001-0074 and this repository's 0075-0080, 0083 and 0084",
+    "checkpoint": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw at d6b31ba",
+    "steering_file": {
+      "path": "steering/dsv41-1214-glp27-dom.gguf",
+      "sha256": "04fc8727bdb15227f6adc2377123f25f40da3812f2fba85b655bfded8485639e",
+      "format": "GLP v3, project mode",
+      "layers": "11 to 37",
+      "width": 5120
+    },
+    "pool_tokens": 4194304,
+    "owner_split": "3:2",
+    "streams": 12
+  },
+  "decode_tok_s": {
+    "unit": "tokens per second. Per stream for 1 stream, total for 8 streams.",
+    "rows": [
+      {
+        "alpha": "boot (1.0, no field)",
+        "one_stream": 83.6,
+        "eight_streams": 139.9
+      },
+      {
+        "alpha": "0",
+        "one_stream": 83.3,
+        "eight_streams": 135.4
+      },
+      {
+        "alpha": "0.5",
+        "one_stream": 82.6,
+        "eight_streams": 134.3
+      },
+      {
+        "alpha": "1.0",
+        "one_stream": 83.5,
+        "eight_streams": 140.5
+      },
+      {
+        "alpha": "1.5",
+        "one_stream": 83.7,
+        "eight_streams": 135.5
+      }
+    ],
+    "source": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/blob/894153e5c4b6cc9172e2fcfd23521b8abaafb837/RESULTS.md#L69-L83"
+  },
+  "protocol": {
+    "status": "Reported by the project. Transcribed from RESULTS.md at the reviewed revision. No new hardware run.",
+    "serving_signal": "A glp_alpha value outside 0 to 4 returns HTTP 400. The rank-0 log line 'split KV agree: every rank packs rank 0's selection' shows the split-KV fix is on.",
+    "limitations": "Greedy output is not byte-repeatable run to run on this stack. The thinking-on test used a 2,048-token thinking budget."
+  },
+  "licence": "Apache-2.0 for the patches and tools in this repository. The model and the checkpoint keep their own terms.",
+  "revision_url": "https://github.com/abliter8-ai/DeepSeek-v4.1-TensorWeightless/tree/894153e5c4b6cc9172e2fcfd23521b8abaafb837",
+  "assets_used": [
+    {
+      "id": "brand.wordmark",
+      "label": "abliter8 wordmark",
+      "url": "https://artifacts.abliter8.ai/assets/brand/logo-mark-red.png",
+      "sha256": "dd7c0ec2e9eec30e8b734c358a84d4604dcb39a8a75f5458803ba7743d1265da"
+    },
+    {
+      "id": "brand.bitcount",
+      "label": "Bitcount Grid Single",
+      "url": "https://artifacts.abliter8.ai/assets/fonts/BitcountGridSingle.ttf",
+      "sha256": "34b019141e782d148ae1b71efc6966a27c5af9ad2a5d27f1e3e3de45cfc1b25a"
+    },
+    {
+      "id": "brand.github-sharing-card",
+      "label": "GitHub social template",
+      "url": "https://artifacts.abliter8.ai/a8-github/github-sharing-card.png",
+      "sha256": "723363f90af33cdf1d07322d082a66f4e2595d1f26edc75b935e9084bc351ea3"
+    },
+    {
+      "id": "platform.nvidia",
+      "label": "NVIDIA",
+      "url": "https://get.abliter8.ai/doc-assets/other_icons/abliter8-nvidia.png",
+      "sha256": "7c1b7bfd4aea221e55ca7711d459d4bc2f7574dd16439a5fbe074c0393581d80"
+    },
+    {
+      "id": "model.deepseek",
+      "label": "DeepSeek",
+      "url": "https://get.abliter8.ai/doc-assets/other_icons/deepseek%20(1).png",
+      "sha256": "3454949ae83f0a18db72cee2da8d2042717b374b1e2b6699737de2cee6c6d98c"
+    },
+    {
+      "id": "engine.tensorfold",
+      "label": "TensorFold",
+      "url": "https://artifacts.abliter8.ai/a8-github/tensorfold.png",
+      "sha256": "ef1ec3b5c78c15c506483c7af872035146c52d0021527f0fffbac1ddc9a7c576"
+    }
+  ]
+}
